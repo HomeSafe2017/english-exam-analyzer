@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分析报告 - 英语试卷智能分析</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="header-content">
+                <h1 class="app-title">📝 英语试卷智能分析</h1>
+                <p class="app-subtitle">分析完成，查看你的试卷报告</p>
+                <nav class="app-nav">
+                    <a href="/" class="nav-link">上传试卷</a>
+                    <a href="/history" class="nav-link">历史记录</a>
+                </nav>
+            </div>
+        </header>
+
+        <main class="app-main">
+            {% if summary %}
+
+            <!-- Dashboard: Score + Charts Row -->
+            <div class="dashboard-row">
+                <div class="dashboard-score">
+                    <div class="score-ring-wrap">
+                        <canvas id="scoreRing" width="180" height="180"></canvas>
+                        <div class="score-ring-label">
+                            <span class="score-ring-pct">{{ "%.0f"|format(summary.correct_count/summary.total_questions*100 if summary.total_questions > 0 else 0) }}%</span>
+                            <span class="score-ring-sub">正确率</span>
+                        </div>
+                    </div>
+                    <div class="score-details">
+                        <div class="score-detail-item">
+                            <span class="sd-icon">📋</span>
+                            <span class="sd-val">{{ summary.total_questions }}</span>
+                            <span class="sd-label">题目总数</span>
+                        </div>
+                        <div class="score-detail-item">
+                            <span class="sd-icon">✅</span>
+                            <span class="sd-val green">{{ summary.correct_count }}</span>
+                            <span class="sd-label">正确</span>
+                        </div>
+                        <div class="score-detail-item">
+                            <span class="sd-icon">❌</span>
+                            <span class="sd-val red">{{ summary.wrong_count }}</span>
+                            <span class="sd-label">错误</span>
+                        </div>
+                        <div class="score-detail-item">
+                            <span class="sd-icon">🏆</span>
+                            <span class="sd-val gold">{{ summary.score or '-' }}</span>
+                            <span class="sd-label">得分</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="dashboard-chart">
+                    <h3 class="chart-title">📊 正确率分布</h3>
+                    <div class="chart-wrap">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row 2: Radar (by question_type) + Category -->
+            <div class="dashboard-row">
+                <div class="dashboard-chart">
+                    <h3 class="chart-title">🎯 题型掌握雷达</h3>
+                    <div class="chart-wrap">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+                <div class="dashboard-chart">
+                    <h3 class="chart-title">📚 词汇类别分布</h3>
+                    <div class="chart-wrap">
+                        <canvas id="catChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bar Chart: Per-Question -->
+            <div class="chart-full-section">
+                <h3 class="chart-title">📊 各题作答情况</h3>
+                <div class="chart-wrap-wide">
+                    <canvas id="barChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Weak Points -->
+            {% if summary.weak_points %}
+            <div class="weak-card">
+                <h3>🎯 薄弱知识点</h3>
+                <p>{{ summary.weak_points }}</p>
+            </div>
+            {% endif %}
+
+            <!-- Reading Passages Section -->
+            {% if reading_passages %}
+            <div class="reading-section">
+                <h2>📖 阅读语篇分析</h2>
+                <div class="reading-passages">
+                    {% for rp in reading_passages %}
+                    <div class="reading-card">
+                        <div class="reading-header">
+                            <span class="reading-title">📄 语篇 {{ rp.passage_index + 1 }}</span>
+                            <div class="reading-tags">
+                                {% if rp.theme_context %}
+                                <span class="reading-tag tag-theme">{{ rp.theme_context }}</span>
+                                {% endif %}
+                                {% if rp.genre %}
+                                <span class="reading-tag tag-genre">{{ rp.genre }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if rp.passage_text %}
+                        <div class="reading-text">{{ rp.passage_text }}</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Questions -->
+            <div class="questions-section">
+                <h2>📋 题目详情</h2>
+                <div class="questions-list">
+                    {% for q in questions %}
+                    <div class="question-card {% if q.is_correct %}correct{% else %}wrong{% endif %}">
+                        <div class="q-header">
+                            <span class="q-number">第{{ q.question_index + 1 }}题</span>
+                            <div class="q-badges">
+                                {% if q.question_type %}
+                                <span class="q-type-badge">{{ q.question_type }}</span>
+                                {% endif %}
+                                <span class="q-badge {% if q.is_correct %}badge-correct{% else %}badge-wrong{% endif %}">
+                                    {% if q.is_correct %}✅ 正确{% else %}❌ 错误{% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="q-content">{{ q.content }}</div>
+                        <div class="q-answers">
+                            <div class="q-answer">
+                                <span class="answer-label">你的答案：</span>
+                                <span class="answer-value {% if not q.is_correct %}student-wrong{% endif %}">
+                                    {{ q.student_answer or '未作答' }}
+                                </span>
+                            </div>
+                            <div class="q-answer">
+                                <span class="answer-label">正确答案：</span>
+                                <span class="answer-value correct-ans">{{ q.correct_answer or '未知' }}</span>
+                            </div>
+                        </div>
+                        {% if q.knowledge_point %}
+                        <div class="q-knowledge">
+                            <span class="knowledge-label">🏷️ 知识点：</span>
+                            <span class="knowledge-value">{{ q.knowledge_point }}</span>
+                        </div>
+                        {% endif %}
+                        {% if q.passage_index is not none %}
+                        <div class="q-passage-ref">
+                            <span class="passage-ref-icon">📄</span>
+                            来自语篇 {{ q.passage_index + 1 }}
+                        </div>
+                        {% endif %}
+                        {% if q.explanation %}
+                        <div class="q-explanation">
+                            <span class="explanation-label">解析：</span>
+                            {{ q.explanation }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Reading Vocabulary (高考高频词汇 & 熟词生义) -->
+            {% if reading_vocabulary %}
+            <div class="vocab-section">
+                <h2>📚 高考高频词汇 & 熟词生义</h2>
+                <div class="vocab-filters">
+                    <span class="vocab-filter active" data-filter="all">全部</span>
+                    <span class="vocab-filter" data-filter="高考高频词汇">🎯 高考高频词汇</span>
+                    <span class="vocab-filter" data-filter="熟词生义">💡 熟词生义</span>
+                </div>
+                <div class="vocab-grid" id="readingVocabGrid">
+                    {% for rv in reading_vocabulary %}
+                    <div class="vocab-card" data-word-type="{{ rv.word_type }}">
+                        <div class="vocab-header">
+                            <div class="vocab-word">{{ rv.word }}</div>
+                            <span class="vocab-category {% if rv.word_type == '高考高频词汇' %}cat-highfreq{% else %}cat-uncommon{% endif %}">
+                                {{ rv.word_type }}
+                            </span>
+                        </div>
+                        <div class="vocab-meaning">{{ rv.meaning }}</div>
+                        {% if rv.example_sentence %}
+                        <div class="vocab-example">📝 {{ rv.example_sentence }}</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- General Vocabulary -->
+            {% if vocabulary %}
+            <div class="vocab-section">
+                <h2>📖 生词表</h2>
+                <div class="vocab-grid">
+                    {% for v in vocabulary %}
+                    <div class="vocab-card">
+                        <div class="vocab-header">
+                            <div class="vocab-word">{{ v.word }}</div>
+                            <span class="vocab-category cat-{{ v.category }}">{{ v.category }}</span>
+                        </div>
+                        <div class="vocab-meaning">{{ v.meaning }}</div>
+                        {% if v.example_sentence %}
+                        <div class="vocab-example">📝 {{ v.example_sentence }}</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Recommendations -->
+            {% if summary and summary.summary_text %}
+            <div class="recommend-section">
+                <h2>💡 学习建议</h2>
+                <div class="recommend-card">
+                    <p>{{ summary.summary_text }}</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Actions -->
+            <div class="actions-section">
+                <a href="/" class="btn btn-primary">📤 继续上传</a>
+                <a href="/history" class="btn btn-secondary">📜 查看历史</a>
+            </div>
+
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">🔍</div>
+                <h2>未找到分析结果</h2>
+                <p>该试卷可能还在处理中，或处理时发生了错误。</p>
+                <a href="/" class="btn btn-primary">上传新试卷</a>
+            </div>
+            {% endif %}
+        </main>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        {% if summary %}
+        const totalQuestions = {{ summary.total_questions }};
+        const correctCount = {{ summary.correct_count }};
+        const wrongCount = {{ summary.wrong_count }};
+        const accuracy = totalQuestions > 0 ? Math.round(correctCount / totalQuestions * 100) : 0;
+
+        // ── 1. Score Ring (Doughnut) ──
+        const ringCtx = document.getElementById('scoreRing').getContext('2d');
+        new Chart(ringCtx, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [correctCount, wrongCount],
+                    backgroundColor: ['#22c55e', '#ef4444'],
+                    borderWidth: 0,
+                    cutout: '78%'
+                }]
+            },
+            options: {
+                responsive: false,
+                plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                animation: { animateRotate: true, duration: 1200 }
+            }
+        });
+
+        // ── 2. Pie Chart: Correct vs Wrong ──
+        const pieCtx = document.getElementById('pieChart').getContext('2d');
+        new Chart(pieCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['正确', '错误'],
+                datasets: [{
+                    data: [correctCount, wrongCount],
+                    backgroundColor: ['rgba(34,197,94,0.85)', 'rgba(239,68,68,0.85)'],
+                    borderColor: ['#22c55e', '#ef4444'],
+                    borderWidth: 2,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#8892a8', padding: 16, usePointStyle: true, pointStyle: 'circle' } }
+                }
+            }
+        });
+
+        // ── 3. Radar Chart: By Question Type ──
+        const questions = {{ questions | tojson }};
+        const qtMap = {};
+        const qtCorrectMap = {};
+        questions.forEach(function(q) {
+            const qt = q.question_type || '其他';
+            if (!qtMap[qt]) { qtMap[qt] = 0; qtCorrectMap[qt] = 0; }
+            qtMap[qt]++;
+            if (q.is_correct) qtCorrectMap[qt]++;
+        });
+        const qtLabels = Object.keys(qtMap);
+        const qtTotal = qtLabels.map(k => qtMap[k]);
+        const qtCorrect = qtLabels.map(k => qtCorrectMap[k]);
+        const qtAccuracy = qtLabels.map(k => Math.round(qtCorrectMap[k] / qtMap[k] * 100));
+
+        if (qtLabels.length >= 2) {
+            const radarCtx = document.getElementById('radarChart').getContext('2d');
+            new Chart(radarCtx, {
+                type: 'radar',
+                data: {
+                    labels: qtLabels,
+                    datasets: [{
+                        label: '掌握度 %',
+                        data: qtAccuracy,
+                        backgroundColor: 'rgba(99,102,241,0.15)',
+                        borderColor: '#6366f1',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#6366f1',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 1,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { stepSize: 25, color: '#8892a8', backdropColor: 'transparent', font: { size: 10 } },
+                            grid: { color: 'rgba(255,255,255,0.06)' },
+                            angleLines: { color: 'rgba(255,255,255,0.06)' },
+                            pointLabels: { color: '#e4e6ef', font: { size: 11 } }
+                        }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        } else {
+            document.getElementById('radarChart').parentElement.innerHTML = '<div class="chart-placeholder">题型少于2个，无法生成雷达图</div>';
+        }
+
+        // ── 4. Category Pie (General Vocabulary) ──
+        const vocabulary = {{ vocabulary | tojson }};
+        const catMap = {};
+        vocabulary.forEach(function(v) {
+            const cat = v.category || '其他';
+            catMap[cat] = (catMap[cat] || 0) + 1;
+        });
+        const catLabels = Object.keys(catMap);
+        const catData = catLabels.map(c => catMap[c]);
+        const catColors = catLabels.map(c => {
+            const map = {'词汇':'#3b82f6','语法':'#a855f7','固定搭配':'#22c55e','时态':'#f97316','其他':'#6b7280'};
+            return map[c] || '#6b7280';
+        });
+
+        if (catLabels.length > 0) {
+            const catCtx = document.getElementById('catChart').getContext('2d');
+            new Chart(catCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: catLabels,
+                    datasets: [{
+                        data: catData,
+                        backgroundColor: catColors.map(c => c + 'cc'),
+                        borderColor: catColors,
+                        borderWidth: 2,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: '#8892a8', padding: 12, usePointStyle: true, pointStyle: 'circle' } }
+                    }
+                }
+            });
+        }
+
+        // ── 5. Bar Chart: Per-Question ──
+        const barLabels = questions.map(function(q, i) { return '第' + (i + 1) + '题'; });
+        const barData = questions.map(function(q) { return q.is_correct ? 1 : 0; });
+        const barColors = questions.map(function(q) { return q.is_correct ? 'rgba(34,197,94,0.85)' : 'rgba(239,68,68,0.85)'; });
+        const barBorders = questions.map(function(q) { return q.is_correct ? '#22c55e' : '#ef4444'; });
+
+        const barCtx = document.getElementById('barChart').getContext('2d');
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: barLabels,
+                datasets: [{
+                    label: '作答结果',
+                    data: barData,
+                    backgroundColor: barColors,
+                    borderColor: barBorders,
+                    borderWidth: 1,
+                    borderRadius: 6,
+                    maxBarThickness: 48
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 1,
+                        ticks: { stepSize: 1, color: '#8892a8', callback: function(v) { return v === 1 ? '正确' : '错误'; } },
+                        grid: { color: 'rgba(255,255,255,0.04)' }
+                    },
+                    x: {
+                        ticks: { color: '#8892a8', font: { size: 11 } },
+                        grid: { display: false }
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(ctx) { return ctx.raw === 1 ? '✅ 正确' : '❌ 错误'; }
+                        }
+                    }
+                }
+            }
+        });
+        {% endif %}
+
+        // ── Reading Vocabulary Filter ──
+        const filterEls = document.querySelectorAll('.vocab-filter');
+        const vocabCards = document.querySelectorAll('#readingVocabGrid .vocab-card');
+        filterEls.forEach(function(el) {
+            el.addEventListener('click', function() {
+                filterEls.forEach(f => f.classList.remove('active'));
+                this.classList.add('active');
+                const filter = this.dataset.filter;
+                vocabCards.forEach(function(card) {
+                    if (filter === 'all' || card.dataset.wordType === filter) {
+                        card.style.display = '';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            });
+        });
+    });
+    </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# ── Sensitive Config ──
+config.json
+
+# ── Environment ──
+__pycache__/
+*.pyc
+*.pyo
+
+# ── Runtime Data ──
+data/*.db
+uploads/
+*.db
+
+# ── IDE / Editor ──
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+
+# ── Temp ──
+*.log
+*.tmp

@@ -1,0 +1,13 @@
+{
+  "host": "0.0.0.0",
+  "port": 8510,
+  "debug": false,
+  "secret_key": "请替换为你的 secret_key（首次启动自动生成）",
+  "ark_api_key": "请替换为你的豆包 Ark API Key",
+  "vision_model": "doubao-seed-1-6-251015",
+  "text_model": "doubao-seed-1-6-251015",
+  "ark_endpoint": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+  "database": "exam_analyzer.db",
+  "upload_dir": "uploads",
+  "max_upload_size_mb": 20
+}

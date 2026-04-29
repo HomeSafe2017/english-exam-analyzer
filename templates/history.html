@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>历史记录 - 英语试卷智能分析</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="header-content">
+                <h1 class="app-title">📝 英语试卷智能分析</h1>
+                <p class="app-subtitle">查看所有分析记录</p>
+                <nav class="app-nav">
+                    <a href="/" class="nav-link">上传试卷</a>
+                    <a href="/history" class="nav-link active">历史记录</a>
+                </nav>
+            </div>
+        </header>
+
+        <main class="app-main">
+            <div class="history-section">
+                <h2>📜 分析历史</h2>
+                
+                {% if exams %}
+                <div class="history-list">
+                    {% for exam in exams %}
+                    <a href="{{ url_for('result', exam_id=exam.id) }}" class="history-card {% if exam.status == 'completed' %}completed{% elif exam.status == 'error' %}error{% else %}pending{% endif %}">
+                        <div class="history-info">
+                            <div class="history-filename">{{ exam.original_name }}</div>
+                            <div class="history-time">{{ exam.created_at[:19].replace('T', ' ') }}</div>
+                        </div>
+                        <div class="history-stats">
+                            {% if exam.status == 'completed' and exam.total_questions %}
+                            <div class="stat-badge">
+                                <span class="stat-correct">{{ exam.correct_count }}</span>
+                                <span class="stat-sep">/</span>
+                                <span class="stat-total">{{ exam.total_questions }}</span>
+                                <span class="stat-percent">{{ "%.0f"|format(exam.correct_count/exam.total_questions*100) }}%</span>
+                            </div>
+                            {% if exam.weak_points %}
+                            <div class="stat-tags">{{ exam.weak_points[:40] }}{% if exam.weak_points|length > 40 %}...{% endif %}</div>
+                            {% endif %}
+                            {% elif exam.status == 'completed' and not exam.total_questions %}
+                            <div class="stat-badge badge-pending">已上传</div>
+                            {% elif exam.status == 'processing' %}
+                            <div class="stat-badge badge-processing">⏳ 处理中</div>
+                            {% elif exam.status == 'error' %}
+                            <div class="stat-badge badge-error">❌ 失败</div>
+                            {% else %}
+                            <div class="stat-badge badge-pending">{{ exam.status }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="history-arrow">→</div>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <div class="empty-icon">📭</div>
+                    <h2>暂无分析记录</h2>
+                    <p>上传你的第一份英语试卷开始分析吧！</p>
+                    <a href="/" class="btn btn-primary">📤 上传试卷</a>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英语试卷智能分析</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="header-content">
+                <h1 class="app-title">📝 英语试卷智能分析</h1>
+                <p class="app-subtitle">上传试卷图片，AI自动识别批改痕迹，分析错题、阅读语篇和高考高频词汇</p>
+                <nav class="app-nav">
+                    <a href="/" class="nav-link active">上传试卷</a>
+                    <a href="/history" class="nav-link">历史记录</a>
+                </nav>
+            </div>
+        </header>
+
+        <main class="app-main">
+            <div class="upload-section">
+                <div class="upload-card" id="uploadCard">
+                    <div class="upload-icon">📄</div>
+                    <h2>上传英语试卷</h2>
+                    <p class="upload-hint">支持 PNG、JPG、JPEG、GIF、WEBP 格式（多页试卷请一次性选择所有页面）</p>
+                    <div class="upload-area" id="uploadArea">
+                        <div class="upload-area-content" id="uploadAreaContent">
+                            <div class="upload-icon-big">📁</div>
+                            <p class="drop-text">拖拽试卷图片到这里</p>
+                            <p class="or-text">或</p>
+                            <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">
+                                选择文件
+                            </button>
+                            <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.gif,.webp" multiple hidden>
+                            <div class="file-list" id="fileList"></div>
+                        </div>
+                        <div class="upload-progress" id="uploadProgress" style="display:none;">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill"></div>
+                            </div>
+                            <p class="progress-text" id="progressText">正在上传...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="features-card">
+                    <h3>✨ 功能亮点</h3>
+                    <ul class="features-list">
+                        <li>🔍 <strong>智能识别</strong> — AI自动检测批改痕迹（红笔、勾、叉、分数）</li>
+                        <li>📊 <strong>错题分析</strong> — 统计正确率，按题型分类定位薄弱点</li>
+                        <li>📖 <strong>阅读语篇分析</strong> — 主题语境分类 + 体裁识别 + 高频词汇提取</li>
+                        <li>📚 <strong>高考词汇</strong> — 标注高考高频词汇和熟词生义</li>
+                        <li>💡 <strong>学习建议</strong> — 基于错题生成个性化的学习建议</li>
+                        <li>📑 <strong>多页支持</strong> — 一次性上传多张图片，完整分析整份试卷</li>
+                    </ul>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const uploadAreaContent = document.getElementById('uploadAreaContent');
+        const uploadProgress = document.getElementById('uploadProgress');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+
+        let selectedFiles = [];
+
+        // Drag & drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                selectedFiles = Array.from(files).filter(isValidFile);
+                updateFileList();
+            }
+        });
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length > 0) {
+                selectedFiles = Array.from(fileInput.files).filter(isValidFile);
+                updateFileList();
+            }
+        });
+
+        function isValidFile(file) {
+            const validTypes = ['.png', '.jpg', '.jpeg', '.gif', '.webp'];
+            const ext = '.' + file.name.split('.').pop().toLowerCase();
+            if (!validTypes.includes(ext)) {
+                alert('文件 ' + file.name + ' 格式不支持，仅支持图片格式');
+                return false;
+            }
+            if (file.size > 20 * 1024 * 1024) {
+                alert('文件 ' + file.name + ' 大小超过 20MB');
+                return false;
+            }
+            return true;
+        }
+
+        function updateFileList() {
+            if (selectedFiles.length === 0) {
+                fileList.innerHTML = '';
+                return;
+            }
+            let html = '<div class="file-list-items">';
+            selectedFiles.forEach(function(f, i) {
+                const size = (f.size / 1024 / 1024).toFixed(1);
+                html += '<div class="file-list-item">';
+                html += '  <span class="file-page">📄' + (i + 1) + '</span>';
+                html += '  <span class="file-name">' + f.name + '</span>';
+                html += '  <span class="file-size">' + size + ' MB</span>';
+                html += '</div>';
+            });
+            html += '</div>';
+            html += '<button class="btn btn-primary upload-btn" onclick="uploadFiles()">📤 上传 ' + selectedFiles.length + ' 个文件</button>';
+            fileList.innerHTML = html;
+        }
+
+        function uploadFiles() {
+            if (selectedFiles.length === 0) {
+                alert('请先选择文件');
+                return;
+            }
+
+            const formData = new FormData();
+            selectedFiles.forEach(function(f) {
+                formData.append('files', f);
+            });
+
+            uploadProgress.style.display = 'block';
+            uploadAreaContent.style.display = 'none';
+            progressFill.style.width = '30%';
+            progressText.textContent = '正在上传 ' + selectedFiles.length + ' 个文件...';
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert('上传失败: ' + data.error);
+                    uploadProgress.style.display = 'none';
+                    uploadAreaContent.style.display = 'block';
+                    return;
+                }
+                progressFill.style.width = '100%';
+                progressText.textContent = '上传成功，正在跳转...';
+                setTimeout(() => {
+                    window.location.href = data.redirect;
+                }, 500);
+            })
+            .catch(err => {
+                alert('上传失败: ' + err.message);
+                uploadProgress.style.display = 'none';
+                uploadAreaContent.style.display = 'block';
+            });
+        }
+    </script>
+</body>
+</html>

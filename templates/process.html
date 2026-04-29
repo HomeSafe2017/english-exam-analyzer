@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>正在分析 - 英语试卷智能分析</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <div class="header-content">
+                <h1 class="app-title">📝 英语试卷智能分析</h1>
+                <p class="app-subtitle">AI正在分析你的试卷，请稍候...</p>
+                <nav class="app-nav">
+                    <a href="/" class="nav-link">上传试卷</a>
+                    <a href="/history" class="nav-link">历史记录</a>
+                </nav>
+            </div>
+        </header>
+
+        <main class="app-main">
+            <div class="processing-card">
+                <div class="processing-animation">
+                    <div class="spinner"></div>
+                    <div class="processing-steps">
+                        <div class="step" id="step1">
+                            <span class="step-icon">🤖</span>
+                            <span class="step-text">AI正在分析试卷</span>
+                            <span class="step-status pending">等待中</span>
+                        </div>
+                        <div class="step" id="step2">
+                            <span class="step-icon">📊</span>
+                            <span class="step-text">生成分析报告</span>
+                            <span class="step-status pending">等待中</span>
+                        </div>
+                    </div>
+                </div>
+                <p class="exam-name" id="examName">文件: {{ exam.original_name }}</p>
+                <p class="processing-tip">首次分析可能需要30-60秒，请耐心等待...</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const examId = '{{ exam.id }}';
+
+        function updateStep(id, status) {
+            const step = document.getElementById(id);
+            const statusEl = step.querySelector('.step-status');
+
+            if (status === 'running') {
+                statusEl.textContent = '⏳ 进行中';
+                statusEl.className = 'step-status running';
+                step.querySelector('.step-icon').classList.add('pulse');
+            } else if (status === 'done') {
+                statusEl.textContent = '✅ 完成';
+                statusEl.className = 'step-status done';
+                step.querySelector('.step-icon').classList.remove('pulse');
+            } else if (status === 'error') {
+                statusEl.textContent = '❌ 失败';
+                statusEl.className = 'step-status error';
+                step.querySelector('.step-icon').classList.remove('pulse');
+            }
+        }
+
+        async function startProcessing() {
+            try {
+                updateStep('step1', 'running');
+
+                const response = await fetch('/api/process/' + examId, {
+                    method: 'POST'
+                });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.error || '处理失败');
+                }
+
+                const data = await response.json();
+
+                updateStep('step1', 'done');
+                updateStep('step2', 'done');
+
+                setTimeout(function() {
+                    window.location.href = '/result/' + examId;
+                }, 800);
+
+            } catch (err) {
+                updateStep('step1', 'error');
+                document.querySelector('.processing-card').innerHTML +=
+                    '<div class="error-msg"><p>❌ ' + err.message + '</p>' +
+                    '<a href="/" class="btn btn-primary">返回重新上传</a></div>';
+            }
+        }
+
+        startProcessing();
+    </script>
+</body>
+</html>
